@@ -79,6 +79,33 @@ class McpTest(unittest.TestCase):
         (r,), _ = self.session(("nope", {}))
         self.assertEqual(r["error"]["code"], -32601)
 
+    def test_descriptions_separate_the_four_tools(self):
+        import olympia_mcp
+        tools = {t["name"]: t for t in olympia_mcp.TOOLS}
+        status, temp = tools["status"]["description"], tools["set_temperature"]["description"]
+        mode, boiler = tools["set_mode"]["description"], tools["set_boiler"]["description"]
+        self.assertIn("instead of set_temperature", status)
+        self.assertIn("write nothing", status)
+        self.assertIn("instead of set_mode", temp)
+        self.assertIn("instead of set_temperature", temp)
+        self.assertIn("does not turn heating on", temp)
+        self.assertIn("instead of set_temperature", mode)
+        self.assertIn("Use set_boiler instead of set_mode", mode)
+        self.assertIn("instead of set_mode", boiler)
+        self.assertIn("instead of set_boiler", boiler)
+        for text in (status, temp, mode, boiler):
+            self.assertIn("OLYMPIA_EMAIL", text)
+            self.assertIn("online", text)
+        self.assertIn("0.1", tools["set_temperature"]["inputSchema"]["properties"]["celsius"]["description"])
+        self.assertIn("OLYMPIA_DEVICE", tools["status"]["inputSchema"]["properties"]["device"]["description"])
+        self.assertEqual(tools["status"]["annotations"],
+                         {"title": "Thermostat status", "readOnlyHint": True, "openWorldHint": True})
+        for name in ("set_temperature", "set_mode", "set_boiler"):
+            self.assertFalse(tools[name]["annotations"]["readOnlyHint"])
+            self.assertFalse(tools[name]["annotations"]["destructiveHint"])
+            self.assertTrue(tools[name]["annotations"]["idempotentHint"])
+            self.assertTrue(tools[name]["annotations"]["openWorldHint"])
+
 
 if __name__ == "__main__":
     unittest.main()
